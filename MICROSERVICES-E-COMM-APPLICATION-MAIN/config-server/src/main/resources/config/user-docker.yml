@@ -1,0 +1,54 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  rabbitmq:
+    host: rabbitmq_container
+    port: 5672
+    username: guest
+    password: guest
+  jpa:
+    database: postgresql
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+server:
+  port: 8082
+management:
+  endpoints:
+    web:
+      exposure:
+        include: refresh, busrefresh, shutdown,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka
+  instance:
+    prefer-ip-address: true
+    hostname: user
+logging:
+  file:
+    name: logs/user.log
+
+
+
+#h2
+
+#spring.h2.console.enabled=true
+#spring.datasource.url=jdbc:h2:mem:user-service
+#spring.datasource.driverClassName=org.h2.Driver
+#spring.datasource.username=sa
+#spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+#spring.jpa.show-sql=true
+#spring.jpa.hibernate.ddl-auto=create
+
+#postgresql

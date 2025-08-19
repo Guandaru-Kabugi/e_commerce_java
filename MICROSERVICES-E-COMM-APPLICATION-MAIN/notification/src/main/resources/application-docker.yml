@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: notification
+#  cloud:
+#    function:
+#      definition: consumeOrderEvent
+#    stream:
+#      bindings:
+#        consumeOrderEvent-in-0:
+#          destination: kafka-order-topic
+#      kafka:application.yml
+#        binder:
+#          brokers: localhost:9092
+#  cloud:
+#    function:
+#      definition: consumeOrderEvent
+#    stream:
+#      bindings:
+#        consumeOrderEvent-in-0:
+#          destination: order_exchange  # Changed from order_exchange to order_queue
+#          group: notification-group
+#          content-type: application/json
+  config:
+    import: optional:configserver:http://configserver:8888/

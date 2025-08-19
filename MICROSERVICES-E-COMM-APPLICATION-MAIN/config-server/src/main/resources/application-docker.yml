@@ -1,0 +1,23 @@
+
+spring:
+  profiles:
+    active: native
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config
+  application:
+    name: config-server
+server:
+  port: 8888
+management:
+  endpoints:
+    web:
+      exposure:
+        include: refresh, busrefresh

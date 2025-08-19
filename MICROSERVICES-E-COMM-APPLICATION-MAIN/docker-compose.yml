@@ -1,0 +1,272 @@
+services:
+  postgres:
+    container_name: postgres
+    image: postgres:17
+    environment:
+      POSTGRES_USER: alex
+      POSTGRES_PASSWORD: Alex1234567890
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - backend
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+    ports:
+      - "5050:80"
+    networks:
+      - backend
+    restart: unless-stopped
+
+  rabbitmq:
+    container_name: rabbitmq_container
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672" #rabbitmq message broker
+      - "15672:15672" #rabbitmq management ui(localhost:15672)
+    networks:
+      - backend
+    restart: unless-stopped
+  config-server:
+    container_name: configserver
+    build: ./config-server
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config
+      RABBITMQ_HOST: ${RABBITMQ_HOST}
+      RABBITMQ_PORT: ${RABBITMQ_PORT}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+    networks:
+      - backend
+    depends_on:
+      - rabbitmq
+      - eureka
+    volumes:
+      - ./config-server/src/main/resources/config:/config
+  product:
+    container_name: product
+    build: ./product/product
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_CLOUD_CONFIG_URI: http://configserver:8888
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      MANAGEMENT_TRACING_ENABLED: false
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      postgres:
+        condition: service_started
+      config-server:
+          condition: service_started  # Change this to wait for config-server
+      eureka:
+          condition: service_healthy
+      rabbitmq:
+          condition: service_started
+    networks:
+      - backend
+      - microservices-shared
+    restart: unless-stopped
+
+  eureka:
+    container_name: eureka-server
+    build: ./eureka
+    ports:
+      - "8761:8761"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  user:
+    container_name: user
+    build: ./user/user
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://configserver:8888
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=${USER_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
+      - MANAGEMENT_TRACING_ENABLED=false
+    networks:
+      - backend
+      - microservices-shared
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8082/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_started
+      config-server:
+        condition: service_started  # Change this to wait for config-server
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+
+  notification:
+    container_name: notification
+    build: ./notification
+    ports:
+      - "8092:8092"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://configserver:8888
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_KAFKA_CONSUMER_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - backend
+      - microservices-shared
+    depends_on:
+      order:
+        condition: service_started
+      config-server:
+        condition: service_started
+      eureka:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  order:
+    container_name: order
+    build: ./order/order
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://configserver:8888
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=${ORDER_DB_URL}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
+      - MANAGEMENT_TRACING_ENABLED=false
+      - SPRING_KAFKA_PRODUCER_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - backend
+      - microservices-shared
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8083/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_started
+      config-server:
+        condition: service_started  # Change this to wait for config-server
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      user:
+        condition: service_started
+      product:
+        condition: service_started
+      kafka:
+        condition: service_started
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - backend
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    hostname: kafka-broker-1
+    ports:
+      - "9092:9092"
+      - "19092:19092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:19092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    depends_on:
+      zookeeper:
+        condition: service_started
+    networks:
+      - microservices-shared
+      - backend
+  kafka_ui:
+    image: provectuslabs/kafka-ui
+    container_name: kafka-ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    ports:
+      - "8090:8080"
+    networks:
+      - microservices-shared
+  gateway:
+    container_name: gateway
+    build: ./gateway
+    ports:
+      - "9999:9999"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_CLOUD_CONFIG_URI=http://configserver:8888
+      - MANAGEMENT_TRACING_ENABLED=false
+    networks:
+      - backend
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:9999/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      order:
+        condition: service_started
+      config-server:
+        condition: service_started  # Change this to wait for config-server
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      user:
+        condition: service_started
+      product:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+
+networks:
+  backend:
+    driver: bridge
+  microservices-shared:
+    external: true
+volumes:
+  postgres:
+  pgadmin:
+
+

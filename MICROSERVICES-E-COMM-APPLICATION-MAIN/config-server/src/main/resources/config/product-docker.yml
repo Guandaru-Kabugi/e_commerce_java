@@ -1,0 +1,59 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  rabbitmq:
+    host: rabbitmq_container
+    port: 5672
+    username: guest
+    password: guest
+  jpa:
+    database: postgresql
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+server:
+  port: 8081
+management:
+  endpoints:
+    web:
+      exposure:
+        include: refresh, busrefresh,shutdown,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka
+  instance:
+    prefer-ip-address: true
+    hostname: product
+logging:
+  file:
+    name: logs/product.log
+##h2
+#
+#spring.h2.console.enabled=true
+#spring.datasource.url=jdbc:h2:mem:product-service
+#spring.datasource.driverClassName=org.h2.Driver
+#spring.datasource.username=sa
+#spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+#spring.jpa.show-sql=true
+#spring.jpa.hibernate.ddl-auto=update
+
+#postgresql
+
+#spring.datasource.url=jdbc:postgresql://localhost:5432/product-db
+#spring.datasource.username=alex
+#spring.datasource.password=Alex1234567890
+#spring.datasource.driver-class-name=org.postgresql.Driver
+#spring.jpa.database=postgresql
+#spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+#spring.jpa.show-sql=true
+#spring.jpa.hibernate.ddl-auto=update

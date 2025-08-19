@@ -1,0 +1,126 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  kafka:
+    producer:
+      bootstrap-servers: kafka:9092
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+#  cloud:
+#    stream:
+#      defaultBinder: kafka
+#      bindings:
+#        createOrder-out-0:
+#          destination: order_exchange
+#          content-type: application/json
+#      kafka:
+#        binder:
+#          brokers: localhost:9092
+#      rabbit:
+#        bindings:
+#          createOrder-out-0:
+#            producer:
+#              routing-key-expression: '''order_key'''
+  rabbitmq:
+    host: rabbitmq_container
+    port: 5672
+    username: guest
+    password: guest
+
+
+  jpa:
+    database: postgresql
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+server:
+  port: 8083
+management:
+  endpoints:
+    web:
+      exposure:
+        include: refresh, busrefresh,shutdown,prometheus,health,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+resilience4j:
+  circuitbreaker:
+    instances:
+      productService:
+        register-health-indicator: true
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        permitted-number-of-calls-in-half-open-state: 3
+        wait-duration-in-open-state: 10s
+        failure-rate-threshold: 50
+        automatic-transition-from-open-to-half-open-enabled: true
+        sliding-window-type: count_based
+  retry:
+    instances:
+      retryBreaker:
+        max-attempts: 5
+        wait-duration: 500ms
+  ratelimiter:
+    instances:
+      rateLimiting:
+        limit-for-period: 2
+        limit-refresh-period: 1s
+        timeout-duration: 2s
+
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka
+  instance:
+    prefer-ip-address: true
+    hostname: order
+logging:
+#  file:
+#    name: logs/order.log
+  level:
+    io.github.resilience4j.ratelimiter: DEBUG
+    org.springframework.aop: DEBUG
+    org.springframework.beans.factory: INFO
+app:
+  message: Hello Order12
+##h2
+#
+#spring.h2.console.enabled=true
+#spring.datasource.url=jdbc:h2:mem:order-service
+#spring.datasource.driverClassName=org.h2.Driver
+#spring.datasource.username=sa
+#spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+#spring.jpa.show-sql=true
+#spring.jpa.hibernate.ddl-auto=update
+
+#postgresql
+
+#spring.datasource.url=jdbc:postgresql://localhost:5432/order-db
+#spring.datasource.username=alex
+#spring.datasource.password=Alex1234567890
+#spring.datasource.driver-class-nameac=org.postgresql.Driver
+#spring.jpa.database=postgresql
+#spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+#spring.jpa.show-sql=true
+#spring.jpa.hibernate.ddl-auto=update
+
+#rabbitmq:
+#  template:
+#    routing-key: order_key
+#    exchange: order_exchange
+#    default-receive-queue: order_queue
